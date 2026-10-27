@@ -9,11 +9,11 @@ When adapting a user's prompt:
 - only add detail according to the specificity policy in `SKILL.md`
 - do not treat every example below as permission to invent extra story elements
 
-The labeled lines are prompt scaffolding, not a closed schema. Put the complete adapted brief in the device's required `subject` field, then map scene, composition, lighting, style, text, inputs, aspect ratio, image size, and provider to supported fields when useful.
+The labeled lines are prompt scaffolding, not a closed schema. Put the complete adapted brief in the device's required `subject` field, then map scene, composition, lighting, style, text, inputs, aspect ratio, image size, and model to supported fields when useful.
 
-Provider choice is separate from prompt construction. Default to `openai-codex`; use `openai` when the user explicitly requests OMP's OpenAI API-key provider; use `auto` only for config-driven routing. Never place API keys in a device payload.
+Prefer the Codex route as described in `SKILL.md`. Omit `model` when no suitable Codex selector is known to be available, and inspect the actual provider and model returned. Never place API keys in a device payload.
 
-Do not add unsupported CLI/API fields such as model, quality, native background transparency, output format, input fidelity, masks, `n`, or arbitrary dimensions.
+Use only fields present in the freshly read device schema; do not invent CLI/API controls.
 
 For prompting principles (structure, specificity, invariants, iteration), see `references/prompting.md`.
 
@@ -384,11 +384,11 @@ Constraints: preserve subject identity, geometry, camera angle, and composition;
 Use case: background-extraction
 Input images: Image 1: product photo
 Primary request: isolate the product on a clean transparent background
-Scene/backdrop: perfectly flat solid #00ff00 chroma-key background for local background removal
-Constraints: background must be one uniform color with no shadows, gradients, texture, reflections, floor plane, or lighting variation; crisp silhouette; generous padding; no halos or fringing; preserve label text exactly; no restyling; do not use #00ff00 anywhere in the subject
+Scene/backdrop: genuinely transparent background with a real alpha channel, not white and not a checkerboard
+Constraints: preserve the product and label text exactly; preserve fine edges; no halos or restyling
 ```
 
-Post-process note: after OMP generation, run `python "$env:USERPROFILE\.omp\agent\skills\imagegen\scripts\remove_chroma_key.py" --input <source> --out <final.png> --auto-key border --soft-matte --transparent-threshold 12 --opaque-threshold 220 --despill`. The current device schema does not expose native transparency; explain the chroma-key limitation for hair, fur, glass, smoke, liquids, translucency, reflections, or soft shadows.
+Validate the decoded alpha, background, subject opacity, and edges. Use a native transparency control only if the current device schema exposes it and the route supports it. If native transparency fails, see `SKILL.md` for the chroma-key fallback and its limitations.
 
 ### style-transfer
 ```

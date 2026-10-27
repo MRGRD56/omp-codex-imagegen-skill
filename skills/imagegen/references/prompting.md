@@ -20,7 +20,7 @@ These principles apply to `xd://generate_image` with any OMP image provider. Pro
 - Prefer the order: intended use -> scene -> subject -> details -> constraints.
 - Use `scene`, `composition`, `lighting`, `style`, and `text` when they clarify rather than duplicate the subject.
 - For complex requests, use short labeled lines inside `subject` rather than an ambiguous paragraph.
-- Never add unsupported controls such as model, quality, output format, native background transparency, masks, or arbitrary dimensions.
+- Use only controls present in the freshly read device schema; do not invent CLI/API fields.
 
 ## Specificity
 
@@ -49,7 +49,7 @@ These principles apply to `xd://generate_image` with any OMP image provider. Pro
 - Keep generated text short.
 - Pass the exact copy through `text` and repeat it verbatim in `subject` when spelling matters.
 - Require `sharp, legible, correctly spelled, verbatim, no extra characters`.
-- For uncommon words, spell them letter by letter if necessary.
+- Specify typography and placement when they matter. For uncommon words, spell them letter by letter if necessary.
 - Prefer deterministic SVG/HTML/document tooling instead of image generation for dense tables, long paragraphs, or text-critical diagrams.
 
 ## Input images
@@ -68,19 +68,11 @@ These principles apply to `xd://generate_image` with any OMP image provider. Pro
 
 ## Transparency
 
-The current OMP device schema has no native transparency/background field.
-
-- For simple opaque subjects, request a perfectly flat chroma-key background, normally `#00ff00`; use `#ff00ff` for green subjects.
-- Prohibit shadows, gradients, reflections, floor planes, texture, lighting variation, and use of the key color inside the subject.
-- Ask for crisp edges and generous padding.
-- Remove the key locally with:
-
-```powershell
-python "$env:USERPROFILE\.omp\agent\skills\imagegen\scripts\remove_chroma_key.py" --input <source> --out <final.png> --auto-key border --soft-matte --transparent-threshold 12 --opaque-threshold 220 --despill
-```
-
-- Validate alpha, transparent corners, subject coverage, and edge fringing.
-- Hair, fur, feathers, smoke, glass, liquids, translucency, reflections, and soft shadows are poor chroma-key candidates. Explain the limitation rather than claiming a provider switch enables unsupported native transparency.
+- First request a genuinely transparent background with a real alpha channel, not a checkerboard or simulated transparency. Preserve fine edges and requested subject details.
+- Use a native background/transparency parameter only if the current device schema exposes one and the selected route supports it; otherwise request transparency in `subject`.
+- Inspect the result visually and validate decoded alpha, transparent background/corners, subject opacity and coverage, fine details, and edge fringing. Composite against light and dark backgrounds when needed.
+- If the result fails validation, iterate or explain the limitation. For a simple opaque subject, chroma key is a fallback only if its visual tradeoff is acceptable; see `SKILL.md` for the helper command.
+- Hair, fur, feathers, smoke, glass, liquids, translucency, reflections, and soft shadows are poor chroma-key candidates. Do not promise that switching providers guarantees transparency.
 
 ## Use-case tips
 
@@ -104,7 +96,7 @@ Edit:
 - `identity-preserve`: lock face, body, pose, hair, expression, framing, and scale; change only requested elements.
 - `precise-object-edit`: name the exact object and preserve surrounding geometry, texture, and lighting.
 - `lighting-weather`: change only environmental conditions; preserve geometry, framing, and identity.
-- `background-extraction`: simple opaque subject, flat chroma key, crisp silhouette, no shadow or halo.
+- `background-extraction`: request genuine transparency and preserve fine edges and label text; validate alpha, then consider chroma key only as a fallback.
 - `style-transfer`: specify which palette, texture, brushwork, or rendering cues to preserve; prohibit extra elements.
 - `compositing`: indexed roles, destination, perspective, scale, lighting, and shadow contract.
 - `sketch-to-render`: preserve layout, proportions, perspective, and silhouette while specifying materials and lighting.

@@ -1,11 +1,11 @@
 ---
 name: "imagegen"
-description: "Generate or edit raster images in OMP through the built-in generate_image device. Use for photos, illustrations, textures, sprites, mockups, marketing visuals, reference-based variants, compositing, and simple transparent-background cutouts. Supports OMP's openai-codex provider by default and the openai API-key provider when explicitly requested. Do not use when SVG, HTML/CSS, canvas, or another deterministic code-native format is the better deliverable."
+description: "Generate or edit raster images in OMP through the built-in generate_image device. Use for photos, illustrations, textures, sprites, mockups, marketing visuals, reference-based variants, compositing, and transparent-background cutouts. Prefer Codex image generation through OMP. Do not use when SVG, HTML/CSS, canvas, or another deterministic code-native format is the better deliverable."
 ---
 
 # Image Generation for OMP
 
-Generate and edit raster images with OMP's mounted `xd://generate_image` device. The default provider is `openai-codex`, which uses OMP's built-in Codex authentication. No API key is passed by this skill.
+Generate and edit raster images with OMP's mounted `xd://generate_image` device. Prefer OMP's integrated `openai-codex` route. Authentication belongs to OMP; never put credentials in the payload.
 
 ## Required tool path
 
@@ -17,19 +17,18 @@ write(path="xd://generate_image", content=<JSON arguments>)
 
 Never call the copied Codex CLI, create an SDK wrapper, or call the OpenAI Images API directly for this workflow.
 
-## Provider selection
+## Provider and model selection
 
-The user's explicit choice always wins.
+The user's explicit provider or model choice wins. Read the current device schema before selecting a route.
 
-- Default: `"provider": "openai-codex"`. Uses the Codex provider integrated into OMP.
-- API-key route: `"provider": "openai"`. Use when the user explicitly asks for the OpenAI provider/API-key route. Authentication belongs to OMP provider configuration or its environment; never request, print, persist, or place an API key in the device payload.
-- Config-driven route: `"provider": "auto"`, or omit `provider`, only when the user asks to use OMP's configured provider order.
-- Other providers are allowed only when the user explicitly requests one supported by the current device schema.
-- Do not silently fall back to a different provider after an authentication, quota, moderation, or capability failure. Report the exact failure and identify the available alternative.
+- If a suitable `openai-codex` catalog model is known to be available in the current session and the schema exposes `model`, select it explicitly. A bundled catalog entry may not be available to the running session; do not assume a particular selector will resolve.
+- Otherwise omit `model` and let OMP resolve its configured image role and session model. The default route can try other providers; inspect the returned provider and model. If Codex is required and another provider ran, do not present that result as a Codex result: report the actual route and ask before using it.
+- If an explicit model cannot be resolved or fails, report the exact error. Do not silently change an explicitly requested provider or model.
+- For an explicitly requested OpenAI API-key or other provider route, use a selector supported by the current schema and available in the session. Never request, print, persist, or place an API key in the device payload.
 
 ## Supported OMP controls
 
-Use only fields present in the current `xd://generate_image` schema. At the time this skill was adapted, these are:
+Use only fields present in the current `xd://generate_image` schema. The current schema exposes:
 
 - `subject` (required): one complete, detailed prompt
 - `action`, `scene`, `composition`, `lighting`, `style`, `text`
@@ -37,9 +36,9 @@ Use only fields present in the current `xd://generate_image` schema. At the time
 - `aspect_ratio`: `16:9`, `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, or `9:16`
 - `image_size`: `1024x1024`, `1024x1536`, or `1536x1024`
 - `input`: local path or base64 image entries
-- `provider`
+- `model`: optional catalog model selector for this request
 
-Do not invent Codex CLI/API controls such as `model`, `quality`, `n`, `background`, `output_format`, `input_fidelity`, masks, or arbitrary dimensions. If the schema changes, the freshly read device documentation takes precedence over this list.
+Do not invent unsupported CLI/API controls such as `provider`, `quality`, `n`, `background`, `output_format`, `input_fidelity`, masks, or arbitrary dimensions. If the schema changes, the freshly read device documentation takes precedence over this list.
 
 Treat `image_size` as a requested generation size, not a pixel-exact output guarantee: providers may return a different raster size. Inspect the returned file dimensions. If exact pixels are required, resize the selected artifact locally with a deterministic image tool and validate the final dimensions.
 
@@ -60,7 +59,7 @@ Treat `image_size` as a requested generation size, not a pixel-exact output guar
 
 1. Decide whether this is generation or editing.
 2. Decide whether the result is preview-only or project-bound.
-3. Select the provider using the policy above; default to `openai-codex`.
+3. Select the model or use the configured image role as described above; check the actual provider in the result.
 4. Gather the exact prompt, any verbatim text, required invariants, avoid list, aspect ratio/size, and input images.
 5. For each input, state its indexed role inside `subject`, for example `Image 1: edit target; Image 2: style reference`.
 6. Shape the request into one detailed `subject`; use the other schema fields only when they add clear information.
@@ -68,12 +67,12 @@ Treat `image_size` as a requested generation size, not a pixel-exact output guar
 8. Inspect the returned artifact visually and read its actual file dimensions. Check subject, composition, text spelling, preserved invariants, prohibited elements, and aspect ratio. If exact pixel dimensions are required, resize locally and validate the final file.
 9. Iterate with one targeted change at a time. For edits, repeat all invariants in `subject` and `changes`.
 10. For multiple distinct assets or variants, make one device call per asset/variant. Do not expect an unsupported `n` parameter.
-11. For a project-bound result, copy the selected returned artifact to the requested workspace path. Never overwrite an existing asset unless replacement was explicitly requested; otherwise use a versioned sibling filename.
-12. Report the selected provider, final prompt, and final saved path for every project-bound artifact.
+11. For preview-only work, show the selected image inline. For a project-bound result, copy every selected final artifact to the requested workspace path and update consuming code or references when needed. Never overwrite an existing asset unless replacement was explicitly requested; otherwise use a versioned sibling filename.
+12. Report the actual provider and model, final prompt, and final saved path for every project-bound artifact.
 
 ## Payload examples
 
-Generation through built-in Codex authentication:
+Generation using OMP's configured image route (inspect the returned provider):
 
 ```json
 {
@@ -83,24 +82,10 @@ Generation through built-in Codex authentication:
   "lighting": "soft diffused studio light",
   "style": "photorealistic product photography",
   "aspect_ratio": "3:2",
-  "image_size": "1536x1024",
-  "provider": "openai-codex"
+  "image_size": "1536x1024"
 }
 ```
 
-OpenAI API-key provider:
-
-```json
-{
-  "subject": "A cozy alpine cabin at dawn, realistic timber and snow texture, no people, no text, no watermark",
-  "composition": "wide establishing shot",
-  "lighting": "soft blue-hour light with warm window glow",
-  "style": "photorealistic editorial landscape",
-  "aspect_ratio": "3:2",
-  "image_size": "1536x1024",
-  "provider": "openai"
-}
-```
 
 Edit a local file:
 
@@ -108,8 +93,7 @@ Edit a local file:
 {
   "subject": "Image 1 is the edit target. Replace only the background with a warm sunset sky. Preserve the product, label text, silhouette, camera angle, framing, scale, and surface texture exactly. Add no objects and no watermark.",
   "changes": ["Replace only the background", "Keep the product and label unchanged"],
-  "input": [{"path": "C:/project/input/product.png"}],
-  "provider": "openai-codex"
+  "input": [{"path": "C:/project/input/product.png"}]
 }
 ```
 
@@ -128,7 +112,7 @@ Style/medium: <photo/illustration/3D/etc.>
 Composition/framing: <viewpoint and placement>
 Lighting/mood: <lighting and mood>
 Color palette: <only when specified or materially helpful>
-Text (verbatim): "<exact short text>"
+Text (verbatim): "<exact short text, typography and placement when relevant>"
 Constraints: <must preserve and must include>
 Avoid: <negative constraints>
 ```
@@ -139,20 +123,18 @@ Detailed principles: `references/prompting.md`. Reusable recipes: `references/sa
 
 ## Transparent-background requests
 
-The OMP device currently exposes no native transparency/background parameter. For a simple opaque subject:
+1. First request a genuinely transparent background and real alpha channel in `subject`, not a white background or a checkerboard. Specify preserved details and edge treatment; preserve the generated alpha.
+2. If the freshly read device schema exposes a supported native transparency/background control, use it with the documented value as well. Do not invent a parameter or assume a provider supports it. With the current schema, request transparency in the prompt.
+3. Inspect the image visually and validate the decoded alpha channel: transparent background/corners, subject opacity and coverage, semitransparent details, and edge fringing. A checkerboard in an opaque image is not transparency. Check against light and dark backgrounds when edges matter.
+4. If native transparency is absent or unsuitable, iterate on the request or explain the limitation. For a simple opaque subject, chroma-key extraction is a fallback only when its visual tradeoffs are acceptable. Hair, fur, feathers, smoke, glass, liquids, translucency, reflections, and soft shadows are poor candidates.
 
-1. Generate it on a perfectly flat chroma-key background (`#00ff00`, or `#ff00ff` if green appears in the subject).
-2. Require no shadows, gradients, texture, reflections, floor plane, background lighting variation, or key color inside the subject.
-3. Save/copy the returned source artifact locally.
-4. Run the bundled helper on Windows:
+For the chroma-key fallback, generate the subject on a perfectly flat `#00ff00` background (or `#ff00ff` if green appears in the subject). Require no shadows, gradients, texture, reflections, floor plane, lighting variation, or key color inside the subject. Save the source artifact and run the bundled helper, replacing `<skill-directory>` with the directory containing this `SKILL.md`:
 
-```powershell
-python "$env:USERPROFILE\.omp\agent\skills\imagegen\scripts\remove_chroma_key.py" --input <source> --out <final.png> --auto-key border --soft-matte --transparent-threshold 12 --opaque-threshold 220 --despill
+```text
+python "<skill-directory>/scripts/remove_chroma_key.py" --input <source> --out <final.png> --auto-key border --soft-matte --transparent-threshold 12 --opaque-threshold 220 --despill
 ```
 
-5. Validate an alpha channel, transparent corners, plausible subject coverage, and no key-color fringe. Retry once with `--edge-contract 1` for a thin fringe.
-
-For hair, fur, feathers, smoke, glass, liquids, translucency, reflections, soft shadows, or true/native transparency, explain that the current OMP device schema does not expose native transparency. Do not promise a provider switch will add an unsupported device parameter. Offer chroma-key extraction only if its visual tradeoff is acceptable.
+Validate the final alpha, transparent corners, subject coverage, and key-color fringe. Retry once with `--edge-contract 1` for a thin fringe. Do not claim a provider switch guarantees transparency.
 
 ## Use-case taxonomy
 
