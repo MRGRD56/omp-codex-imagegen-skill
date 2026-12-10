@@ -38,7 +38,7 @@ Consult the live tool help for supported fields. OMP 19.4.9–19.4.11 exposes:
 
 There are no request fields for `provider`, `quality`, `n`, `background`, `transparent_background`, `output_format`, masks, `input_fidelity`, arbitrary dimensions or an output path in these versions. Do not pass Codex-native or public OpenAI API parameters through `-j`. If a later session exposes a new field, check its documented provider support.
 
-`image_size` takes precedence over an inferred OpenAI size. Use it explicitly when dimensions matter, particularly for `3:2` and `2:3`. OMP sends the resolved size to hosted OpenAI transports and adds a shape hint for Codex; the backend may still choose a different canvas. Measure the decoded image. If exact pixels are required, resize without distorting the subject and recheck.
+`image_size` takes precedence over an inferred OpenAI size. OMP sends the resolved size to hosted OpenAI transports and adds a shape hint for Codex. If the returned dimensions differ from an explicit `image_size`, OMP resamples before saving (JPEG stays JPEG; other resized outputs become PNG). With only `aspect_ratio` or neither option, OMP leaves the returned raster at its native dimensions. Check the saved file; do not resize a matching image again.
 
 ## When to use
 
@@ -61,8 +61,8 @@ There are no request fields for `provider`, `quality`, `n`, `background`, `trans
 4. Gather the exact prompt, any verbatim text, required invariants, avoid list, aspect ratio/size, and input images.
 5. For each input, state its indexed role inside `subject`, for example `Image 1: edit target; Image 2: style reference`.
 6. Shape the request into one detailed `subject`; use the other schema fields only when they add clear information.
-7. Call `generate_image`. OMP saves results to temporary files. Use the paths in the result text or `details.imagePaths`; do not dump base64 `details.images`. `imageCount: 0` / `No image data returned.` is not a successful generation. Report the reason if one is supplied.
-8. Open the selected file. Check actual format, dimensions, subject, text, preserved details and prohibited elements. Hosted OMP requests WebP, but the backend can return PNG; keep the real format or explicitly transcode, never just rename the extension.
+7. Call `generate_image`. Open the temporary files listed in the result text or `details.imagePaths`; `details` also gives `provider`, `model` and `imageCount`. The underlying tool returns text and image blocks; OMP eval exposes them as `text` and `images`. Do not dump the image data. If the provider returns no images, the tool raises an error; do not treat provider text as an artifact.
+8. Check the actual file format, dimensions, subject, text, preserved details and prohibited elements. The hosted request asks for WebP, but the saved file may be PNG. Keep the actual format or explicitly transcode; never just rename the extension.
 9. Iterate with one targeted change at a time. For edits, repeat all invariants in `subject` and `changes`.
 10. For multiple distinct assets or variants, make one `generate_image` call per asset or variant.
 11. For preview-only work, show the selected image inline. For a project-bound result, copy each selected output to the workspace and update consuming references when needed. Never leave a project dependency in the OS temp directory or overwrite an existing asset unless replacement was requested.
@@ -121,7 +121,7 @@ Detailed principles: `references/prompting.md`. Reusable recipes: `references/sa
 
 ## Transparent-background requests
 
-1. **OMP:** ask in `subject` for a genuinely transparent background and preserved alpha. For edits, explicitly preserve existing transparent areas unless the user wants them changed. No separate background switch is exposed in the OMP versions above. Prompt-only hosted Codex generation can return real alpha without post-processing; it is not guaranteed.
+1. **Primary method in OMP: request the generator's own alpha in `subject`.** Ask for a genuinely transparent background. For edits, explicitly preserve existing transparent areas unless the user wants them changed. This can produce native transparency without chroma key or background removal. It is not guaranteed, and there is no separate background switch in the OMP versions above.
 2. **Do not mix APIs.** Standalone Codex's `image_gen.imagegen` takes `transparent_background: true` and maps it to a transparent background for both generation and edits. The public OpenAI Image API documents `background: "transparent"` with PNG/WebP on supported models. Neither parameter is an OMP tool argument. Do not change provider, model or billing route to obtain this control without permission.
 3. Decode the **original** returned file before any conversion. For example, with Pillow: `python -c "from PIL import Image; import sys; im=Image.open(sys.argv[1]); a=im.convert('RGBA').getchannel('A'); print(im.format, im.size, a.getextrema())" result.png`. `(255, 255)` is opaque, including a painted checkerboard; `(0, 0)` is invisible. A varied range is only a first check: sample expected background and subject pixels, then composite on light and dark backgrounds to inspect edges. Keep good native alpha as-is. If PNG is requested and the artifact is WebP with alpha, transcode without flattening.
 4. If the alpha is missing or unusable, retry with one targeted prompt change or explain the limitation. Use chroma key only for a simple opaque subject where the visual tradeoff is acceptable. Hair, fur, feathers, smoke, glass, liquids, translucency, reflections, and soft shadows are poor candidates.
