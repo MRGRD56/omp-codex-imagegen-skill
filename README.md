@@ -1,10 +1,10 @@
 # Image generation for OMP
 
-An [OMP](https://github.com/can1357/oh-my-pi) skill for generating and editing raster images through OMP's `xd://generate_image` device, adapted from the original Codex imagegen skill. It prefers OMP's Codex route and supports reference images, edits, and transparent-background assets.
+An [OMP](https://github.com/can1357/oh-my-pi) skill for generating and editing raster images with the `generate_image` tool, adapted from the bundled OpenAI Codex imagegen skill. It prefers the Codex subscription route and supports reference images, edits, and cutouts with real alpha.
 
 ## Installation
 
-Requires [Node.js 22.20 or later](https://nodejs.org/) and OMP with `xd://generate_image` available. From your project directory, run:
+Requires [Node.js 22.20 or later](https://nodejs.org/) for the Skills CLI. For generation, OMP must expose `generate_image` (`generate_image.enabled`) and have a usable image model. From your project directory, run:
 
 ```bash
 npx skills add MRGRD56/omp-codex-imagegen-skill --skill imagegen --agent pi -y
@@ -16,7 +16,7 @@ The [Vercel Skills CLI](https://github.com/vercel-labs/skills) uses `pi` as the 
 npx skills add MRGRD56/omp-codex-imagegen-skill --skill imagegen --agent pi --global -y
 ```
 
-Global Pi skills use `~/.agents/skills/`. If another `imagegen` skill is already installed in an OMP-specific or shared location, remove or update the duplicate to avoid loading an older version.
+Global Pi skills use `~/.agents/skills/`, a shared location. For an **OMP-only** installation, copy `skills/imagegen/` from this repository to `~/.omp/agent/skills/imagegen/` instead. Use one installation method to avoid duplicate skills.
 
 ## Usage
 
@@ -24,9 +24,15 @@ Ask OMP to generate or edit an image, for example:
 
 > Create a product image of a blue ceramic teapot on a genuinely transparent background.
 
-The skill reads the current `xd://generate_image` schema, uses the available OMP image route, and checks the resulting provider and model. Configure Codex authentication and an available image model in OMP; the skill does not take API keys in its payload. If a specific provider is required, verify that the returned provider matches it.
+In OMP's embedded shell, `generate_image --help` shows the live arguments. `omp models openai-codex --kind image` lists Codex image selectors. OMP returns temporary file paths and reports which provider/model ran; the skill copies project assets to their destination and verifies the decoded files.
 
-For transparent assets, the skill first requests a real alpha channel and validates the result. If OMP exposes a compatible background parameter, the skill can use it. Chroma-key removal is a fallback for suitable simple subjects; the bundled helper requires Python and Pillow.
+**Transparency:** request it in the prompt. A live `openai-codex/gpt-image-2` call returned a transparent RGBA PNG without chroma key. This is possible, not guaranteed: the skill checks actual alpha before accepting a cutout. Standalone Codex has a `transparent_background` flag, but OMP does not expose it. The optional chroma-key helper for simple opaque subjects requires Python and Pillow.
+
+### Compatibility and sources
+
+- OMP: [tool contract in 19.4.11](https://github.com/can1357/oh-my-pi/blob/v19.4.11/docs/tools/generate_image.md) and [hosted adapter](https://github.com/can1357/oh-my-pi/blob/v19.4.11/packages/ai/src/images/openai-hosted.ts). The schema and hosted adapter match the locally exercised 19.4.9 release.
+- Codex: [bundled imagegen skill](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/skills/src/assets/samples/imagegen/SKILL.md) and [native tool implementation](https://github.com/openai/codex/blob/3ce49efb2151da65cd03d45b6ba46441b7edcfcd/codex-rs/ext/image-generation/src/tool.rs). Its tool arguments, save paths and optional CLI fallback are not OMP interfaces.
+- OpenAI: [Image API output options](https://developers.openai.com/api/docs/guides/image-generation#customize-image-output). Model-specific API controls do not imply that OMP forwards them.
 
 ## License and attribution
 

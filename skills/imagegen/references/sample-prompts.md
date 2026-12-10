@@ -1,6 +1,6 @@
 # Sample prompts (copy/paste)
 
-These recipes are prompt scaffolding for OMP's `xd://generate_image` device with any supported provider.
+These recipes are prompt scaffolding for OMP's `generate_image` tool with any supported provider.
 
 Use these as starting points. They are intentionally complete prompt recipes, not the default amount of augmentation to add to every user request.
 
@@ -9,11 +9,11 @@ When adapting a user's prompt:
 - only add detail according to the specificity policy in `SKILL.md`
 - do not treat every example below as permission to invent extra story elements
 
-The labeled lines are prompt scaffolding, not a closed schema. Put the complete adapted brief in the device's required `subject` field, then map scene, composition, lighting, style, text, inputs, aspect ratio, image size, and model to supported fields when useful.
+The labeled lines are prompt scaffolding, not tool fields. Put the complete adapted brief in `subject`. Add supported scene, composition, lighting, style, text, inputs, aspect ratio or size fields where useful.
 
-Prefer the Codex route as described in `SKILL.md`. Omit `model` when no suitable Codex selector is known to be available, and inspect the actual provider and model returned. Never place API keys in a device payload.
+Select the route as described in `SKILL.md`. When Codex is required, pin a listed `openai-codex` image selector; don't use the unpinned fallback chain. Inspect the provider, model and returned file paths. Never put credentials in the request.
 
-Use only fields present in the freshly read device schema; do not invent CLI/API controls.
+Use only fields present in the running tool's schema.
 
 For prompting principles (structure, specificity, invariants, iteration), see `references/prompting.md`.
 
@@ -388,7 +388,7 @@ Scene/backdrop: genuinely transparent background with a real alpha channel, not 
 Constraints: preserve the product and label text exactly; preserve fine edges; no halos or restyling
 ```
 
-Validate the decoded alpha, background, subject opacity, and edges. Use a native transparency control only if the current device schema exposes it and the route supports it. If native transparency fails, see `SKILL.md` for the chroma-key fallback and its limitations.
+With OMP, send the brief in `subject` and the edit target in `input`; the standalone Codex `transparent_background` flag is not an OMP field. Check the original file's alpha and composite it on contrasting backgrounds. If the result is opaque, see `SKILL.md` before attempting a chroma key.
 
 ### style-transfer
 ```

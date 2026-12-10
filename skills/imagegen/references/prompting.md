@@ -1,6 +1,6 @@
 # Prompting best practices for OMP image generation
 
-These principles apply to `xd://generate_image` with any OMP image provider. Provider selection changes authentication/routing, not prompt semantics.
+These principles apply to OMP's `generate_image` tool. Provider-specific options and output formats vary; inspect the saved image, not just its metadata.
 
 ## Contents
 
@@ -20,7 +20,7 @@ These principles apply to `xd://generate_image` with any OMP image provider. Pro
 - Prefer the order: intended use -> scene -> subject -> details -> constraints.
 - Use `scene`, `composition`, `lighting`, `style`, and `text` when they clarify rather than duplicate the subject.
 - For complex requests, use short labeled lines inside `subject` rather than an ambiguous paragraph.
-- Use only controls present in the freshly read device schema; do not invent CLI/API fields.
+- Use only controls in the current `generate_image` schema; see `generate_image --help` in OMP's embedded shell.
 
 ## Specificity
 
@@ -64,12 +64,12 @@ These principles apply to `xd://generate_image` with any OMP image provider. Pro
 - Inspect each returned artifact visually.
 - Change one thing per iteration.
 - Re-state all invariants on every edit call.
-- For several distinct assets or variants, issue one `xd://generate_image` call per requested result.
+- For several distinct assets or variants, issue one `generate_image` call per requested result.
 
 ## Transparency
 
 - First request a genuinely transparent background with a real alpha channel, not a checkerboard or simulated transparency. Preserve fine edges and requested subject details.
-- Use a native background/transparency parameter only if the current device schema exposes one and the selected route supports it; otherwise request transparency in `subject`.
+- In OMP 19.4.9–19.4.11 request transparency in `subject`, including preservation of existing alpha on edits. Standalone Codex's `transparent_background` and the public API's `background` are not OMP parameters.
 - Inspect the result visually and validate decoded alpha, transparent background/corners, subject opacity and coverage, fine details, and edge fringing. Composite against light and dark backgrounds when needed.
 - If the result fails validation, iterate or explain the limitation. For a simple opaque subject, chroma key is a fallback only if its visual tradeoff is acceptable; see `SKILL.md` for the helper command.
 - Hair, fur, feathers, smoke, glass, liquids, translucency, reflections, and soft shadows are poor chroma-key candidates. Do not promise that switching providers guarantees transparency.
